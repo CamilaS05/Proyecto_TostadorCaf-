@@ -1,0 +1,54 @@
+# Arquitectura del sistema
+
+[Arquitectura](diagramas/arquitectura.svg)
+
+## Nodo ESP32
+
+`main/main.c` integra GPIO, adquisición, control, interfaz, registro y transmisión; `main/iot_mqtt.c` gestiona MQTT y SNTP; `main/persistence.c` funciones de persistencia; `components/rtc_ds3231/` driver RTC. La organización es por responsabilidades y tareas, no una afirmación de que todo se encuentre separado en componentes independientes.
+
+| Tarea (fuente) | Núcleo | Prioridad |               Periodo configurado             |
+|----------------|-------:|----------:|-----------------------------------------------|
+|   monitoring   |    0   |     5     |                      1000 ms                  |
+|     control    |    0   |     6     |                       500 ms                  |
+|     buttons    |    0   |     7     |                        40 ms                  |
+|     encoder    |    1   |     4     |                        20 ms                  |
+|      oled      |    1   |     3     |                       500 ms                  |
+|     logging    |    1   |     2     | Bucle de 50 ms; recibe muestras de monitoring |
+|    telemetry   |    1   |     2     |                 iot_poll cada 100 ms          |
+
+Los periodos son parámetros del código, no mediciones de jitter. FreeRTOS coordina tareas, colas y mutex. Estados: IDLE, ROAST, COOL, ALARM, FIN. Control y sensores permanecen independientes del flujo hacia la nube.
+
+## Comunicación y persistencia
+ 
+sequenceDiagram
+ participant E as ESP32
+ participant S as microSD
+ participant M as Mosquitto
+ participant G as gateway.py
+ participant D as SQLite
+ E->>S: Persistir registro seq y ts
+ E->>M: MQTT telemetria QoS 1
+ M-->>E: PUBACK
+ M->>G: Entregar JSON
+ G->>D: Validar e insertar en transacción
+ D-->>G: Commit / duplicado idéntico
+ G->>M: ACK de aplicación
+ M-->>E: ACK de seq
+ E->>E: Guardar cursor confirmado en NVS
+
+Si falla la comunicación, la microSD conserva pendientes y el firmware intenta reenviar; no se declara ausencia de pérdidas sin ensayo. El ACK de aplicación es adicional al PUBACK de MQTT.
+
+## Gateway y servicios
+
+Mosquitto en TCP 1883; autenticación, ACL y persistencia. El gateway valida JSON y escribe en SQLite mediante transacciones; `UNIQUE(device_id,seq)` evita duplicación. El servicio `tostadora-gateway` ejecuta `gateway.py run`, con reinicio por fallo. El timer de respaldo programa copias diarias.
+
+## Web y nube
+
+- `dashboard_rubrica2.py`: servidor HTTP local en puerto 8081, API `/api/datos?desde_id=N`, consultas incrementales cada 5 s. El panel no consulta Internet.
+- `thingspeak_sync.py`: proceso independiente; envía HTTPS por lotes, utiliza estado outbox persistente y verifica lectura después de aceptación HTTP 202. Conserva timestamp de origen.
+- El código de estos dos scripts debe recuperarse de la instalación final; la descripción se apoya en la captura y funcionamiento reportado.
+
+## Lecturas complementarias
+[Política UTC](TIEMPO_UTC.md) y [comunicaciones completas](COMUNICACIONES.md). La persistencia final es JNL segmentada; el código no genera CSV en la SD. El CSV se puede exportar desde SQLite. Ver [versión final](VERSION_FINAL.md).
+
+Todo esto relacionado al desarrollo de la tostadora con modulos de integracion haciendo que la ESP32 sea el modulo principal y estableciendo comunicación con la base de datos y de la mano de Thingspeak
