@@ -1,0 +1,8 @@
+test_invalid (test_gateway.Test.test_invalid) ... ok
+test_null (test_gateway.Test.test_null) ... ok
+test_validate_and_store (test_gateway.Test.test_validate_and_store) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.012s
+
+OK

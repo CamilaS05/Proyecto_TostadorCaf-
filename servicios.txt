@@ -1,0 +1,47 @@
+● mosquitto.service - Mosquitto MQTT Broker
+     Loaded: loaded (/usr/lib/systemd/system/mosquitto.service; enabled; preset: enabled)
+     Active: active (running) since Thu 2026-12-03 02:24:56 -05; 2min 18s ago
+ Invocation: 1a21d70cb65c4f23b74ae1aed807574d
+       Docs: man:mosquitto.conf(5)
+             man:mosquitto(8)
+    Process: 1033 ExecStartPre=/bin/mkdir -m 740 -p /var/log/mosquitto (code=exited, status=0/SUCCESS)
+    Process: 1038 ExecStartPre=/bin/chown mosquitto:mosquitto /var/log/mosquitto (code=exited, status=0/SUCCESS)
+    Process: 1040 ExecStartPre=/bin/mkdir -m 740 -p /run/mosquitto (code=exited, status=0/SUCCESS)
+    Process: 1042 ExecStartPre=/bin/chown mosquitto:mosquitto /run/mosquitto (code=exited, status=0/SUCCESS)
+   Main PID: 1044 (mosquitto)
+      Tasks: 1 (limit: 806)
+        CPU: 402ms
+     CGroup: /system.slice/mosquitto.service
+             └─1044 /usr/sbin/mosquitto -c /etc/mosquitto/mosquitto.conf
+
+Dec 03 02:24:55 rpi systemd[1]: Starting mosquitto.service - Mosquitto MQTT Broker...
+Dec 03 02:24:56 rpi mosquitto[1044]: 1796282696: Loading config file /etc/mosquitto/conf.d/esp32.conf
+Dec 03 02:24:56 rpi systemd[1]: Started mosquitto.service - Mosquitto MQTT Broker.
+
+● tostadora-gateway.service - Gateway MQTT y SQLite tostadora
+     Loaded: loaded (/etc/systemd/system/tostadora-gateway.service; enabled; preset: enabled)
+     Active: active (running) since Thu 2026-12-03 02:24:56 -05; 2min 18s ago
+ Invocation: 44ee146abf944528b121b887fdce945d
+   Main PID: 1046 (python)
+      Tasks: 1 (limit: 806)
+        CPU: 1.278s
+     CGroup: /system.slice/tostadora-gateway.service
+             └─1046 /home/user/Tostadora_IoT/tostadora_env/bin/python -u /home/user/Tostadora_IoT/gateway.py run
+
+Dec 03 02:24:56 rpi systemd[1]: Started tostadora-gateway.service - Gateway MQTT y SQLite tostadora.
+Dec 03 02:24:57 rpi python[1046]: 2026-12-03 02:24:57,668 INFO MQTT conectado; sesion=True
+Dec 03 02:25:00 rpi python[1046]: 2026-12-03 02:25:00,148 INFO LWT/estado nodo01=offline
+Dec 03 02:25:01 rpi python[1046]: 2026-12-03 02:25:01,388 INFO LWT/estado nodo01=offline
+Dec 03 02:26:12 rpi python[1046]: 2026-12-03 02:26:12,304 WARNING MQTT desconectado: Unspecified error
+Dec 03 02:26:13 rpi python[1046]: 2026-12-03 02:26:13,310 INFO MQTT conectado; sesion=True
+Dec 03 02:26:13 rpi python[1046]: 2026-12-03 02:26:13,366 INFO LWT/estado nodo01=offline
+Dec 03 02:26:16 rpi python[1046]: 2026-12-03 02:26:16,520 INFO LWT/estado nodo01=online
+
+● tostadora-backup.timer - Respaldo diario tostadora
+     Loaded: loaded (/etc/systemd/system/tostadora-backup.timer; enabled; preset: enabled)
+     Active: active (waiting) since Thu 2026-12-03 02:24:18 -05; 2min 56s ago
+ Invocation: 792c1554c41e42dabc31f9a56c1c87d7
+    Trigger: Fri 2026-12-04 00:00:00 -05; 21h left
+   Triggers: ● tostadora-backup.service
+
+Dec 03 02:24:18 rpi systemd[1]: Started tostadora-backup.timer - Respaldo diario tostadora.

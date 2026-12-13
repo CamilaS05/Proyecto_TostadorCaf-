@@ -1,0 +1,7 @@
+CONNECT Success
+PUBACK 1 Success
+PUBACK 2 Success
+PUBACK 3 Success
+PUBACK 4 Not authorized
+Filas con seq de prueba (debe ser 1): 1
+Rechazos recientes: [('tostadora/prueba/telemetria', 'Expecting property name enclosed in double quotes: line 1 column 2 (char 1)')]

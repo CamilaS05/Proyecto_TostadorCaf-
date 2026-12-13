@@ -1,0 +1,20 @@
+sql
+CREATE INDEX idx_nodo_ts ON muestras(device_id,ts_origen)
+CREATE TABLE muestras (
+ device_id TEXT NOT NULL CHECK(device_id IN ('nodo01','prueba')),
+ seq INTEGER NOT NULL CHECK(seq>0), version INTEGER NOT NULL CHECK(version=1),
+ ts_origen INTEGER CHECK(ts_origen IS NULL OR ts_origen>=1577836800000),
+ ts_recepcion INTEGER NOT NULL, tiempo_ms INTEGER NOT NULL CHECK(tiempo_ms>=0),
+ temperatura_cafe REAL CHECK(temperatura_cafe BETWEEN 0 AND 500),
+ temperatura_tambor REAL CHECK(temperatura_tambor BETWEEN 0 AND 500),
+ peso_g REAL CHECK(peso_g BETWEEN -50 AND 1200), objetivo_c REAL NOT NULL CHECK(objetivo_c BETWEEN 0 AND 240),
+ resistencia INTEGER NOT NULL CHECK(resistencia IN (0,1)), motor INTEGER NOT NULL CHECK(motor IN (0,1)), ventilador INTEGER NOT NULL CHECK(ventilador IN (0,1)),
+ estado TEXT NOT NULL CHECK(estado IN ('IDLE','ROAST','COOL','ALARM','FIN')),
+ cafe_ok INTEGER NOT NULL CHECK(cafe_ok IN (0,1)), tambor_ok INTEGER NOT NULL CHECK(tambor_ok IN (0,1)),
+ peso_ok INTEGER NOT NULL CHECK(peso_ok IN (0,1)), rtc_ok INTEGER NOT NULL CHECK(rtc_ok IN (0,1)),
+ CHECK((cafe_ok=1)=(temperatura_cafe IS NOT NULL)), CHECK((tambor_ok=1)=(temperatura_tambor IS NOT NULL)), CHECK((peso_ok=1)=(peso_g IS NOT NULL)),
+ UNIQUE(device_id,seq))
+CREATE TABLE nodos (device_id TEXT PRIMARY KEY, estado TEXT NOT NULL CHECK(estado IN ('online','offline','desconocido')), last_seen INTEGER, estado_ts INTEGER)
+CREATE TABLE rechazadas (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, topic TEXT NOT NULL, motivo TEXT NOT NULL, payload TEXT NOT NULL)
+journal_mode: wal
+integrity_check: ok

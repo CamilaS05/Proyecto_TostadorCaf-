@@ -1,0 +1,3 @@
+Fragmento aportado por el usuario en la conversación; no es el archivo completo del publicador.
+2026-12-10T23:02:43+00:00 POST lote=300 seq=10085..10384
+2026-12-10T23:02:43+00:00 HTTP 202: lote aceptado, falta verificar lectura
