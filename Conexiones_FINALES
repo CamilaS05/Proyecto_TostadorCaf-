@@ -1,0 +1,33 @@
+# Conexiones de la base final
+
+Solo SCK y MISO de la microSD cambian. Todos los demas pines se conservan. 
+
+|         Módulo           |               Alimentación              |                      Señales ESP32                      |
+|--------------------------|-----------------------------------------|---------------------------------------------------------|
+|       OLED SH1106        |                3.3 V y GND              |                 SDA GPIO21, SCL GPIO22                  |
+|        RTC DS3231        |                3.3 V y GND              |                 SDA GPIO21, SCL GPIO22                  |
+|        MAX6675 café      |                3.3 V y GND              |             SCK GPIO18, SO GPIO19, CS GPIO15            |
+|       MAX6675 tambor     |                3.3 V y GND              |             SCK GPIO18, SO GPIO19, CS GPIO14            |
+|        microSD SPI       |        según módulo, lógica 3.3 V       | SCK GPIO2, MISO GPIO36 (VP), MOSI GPIO23, CS GPIO5, GND |
+|          HX711           |                3.3 V y GND              |                 DT GPIO32, SCK GPIO33                   |
+|         KY-040           |                3.3 V y GND              |         CLK GPIO16/RX2, DT GPIO17/TX2, SW GPIO4         |
+|          START           |            pull-up 10 kΩ a 3.3 V        |              GPIO34 a botón, otro lado GND              |
+|           STOP           |            pull-up 10 kΩ a 3.3 V        |              GPIO35 a botón, otro lado GND              |
+| Módulo MOSFET calefactor | 12 V potencia, control compatible 3.3 V |                        SIG GPIO25                       |
+|     Módulo MOSFET motor  | 12 V potencia, control compatible 3.3 V |                        SIG GPIO26                       |
+| Módulo MOSFET ventilador | 12 V potencia, control compatible 3.3 V |                        SIG GPIO27                       |
+|           Auxiliar       |        sin conexión si no se usa        |                          GPIO13                         |
+|        SHT31 futuro      |                3.3 V y GND              |          SDA GPIO21, SCL GPIO22 (deshabilitado)         |
+
+HX711: rojo E+, negro E-, verde B+, blanco B-. A+ y A- libres. Colores corresponden a la celda usada en el proyecto. Termocuplas tipo K a T+/T- de su MAX6675 respectivo. I2C a 100 kHz, OLED 0x3C/0x3D, RTC 0x68. SDA/SCL con pull-ups adecuados a 3.3 V, no a 5 V. SPI2 es exclusivo de ambos MAX6675 y SPI3 exclusivo de la microSD a 1 MHz antes estaba a 4MHz GPIO36 es solo entrada y no tiene pull-up interno. GPIO2 es pin de arranque: no se aplica pull-up al reloj SCK.
+
+## Etapa de potencia con tres módulos MOSFET
+
+Se necesitan tres canales independientes, activos en alto, con control garantizado de 3.3 V y corriente continua y de arranque suficiente. 
+Para módulos de lado bajo con bornes típicos:
+- VIN+ a +12 V protegido por fusible de rama, VIN− a negativo de fuente; salida V+/OUT+ al positivo de la carga y V−/OUT− al negativo conmutado de la carga. SIG al GPIO correspondiente; GND de lógica común con GND del ESP32 si el módulo no es aislado. VCC de lógica únicamente según ficha. No confundir alimentación lógica y potencia.
+- PTC: un conductor al positivo protegido, otro a salida conmutada; sin diodo flyback. 
+- Motor: diodo flyback dimensionado en paralelo con los dos cables del motor: cátodo (raya) al positivo protegido; ánodo al negativo conmutado. El montaje anterior tenía un 1N4007 únicamente en el motor; soporta la corriente real al reutilizarlo.
+- Ventilador
+
+Para la alimentación final: fuente 12 V -> LM2596 ajustado a 5.00 V -> VIN/5V. GND común de potencia y lógica, con retornos de alta corriente separados de los sensores. 
