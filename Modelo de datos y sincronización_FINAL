@@ -1,0 +1,22 @@
+# Modelo de datos y sincronización
+
+## Tópicos MQTT
+
+|            Tópico             |    Dirección    |                  Uso                   |
+|-------------------------------|-----------------|----------------------------------------|
+| `tostadora/nodo01/telemetria` | ESP32 → gateway |          JSON de muestra, QoS 1        |
+|   `tostadora/nodo01/estado`   | ESP32 → gateway |           online/offline (LWT)         |
+|      `tostadora/nodo01/ack`   | gateway → ESP32 |     Confirmación de almacenamiento     |
+|      `tostadora/prueba/...`   |   Laboratorio   | Ensayos separados de mediciones reales |
+
+
+El timestamp es epoch UTC en milisegundos; en SQLite se guarda `ts_origen` y se añade `ts_recepcion`. Si no hay hora válida, `ts` puede ser null. La diferencia recepción − origen incluye permanencia en SD durante reenvío; no equivale necesariamente a latencia de red.
+
+## SQLite
+
+`muestras`: restricciones de tipo/rango, banderas de validez, unicidad `(device_id,seq)` e índice temporal. `nodos`: último estado y recepción. `rechazadas`: mensajes inválidos y razón. SQLite WAL y `synchronous=FULL` se configuran en `connect()`.
+
+## ThingSpeak
+
+El mecanismo outbox reporta pendiente, verificar, confirmado, sin_fecha y conflicto. Los pendientes del panel incluyen registros aún no incorporados a outbox y los que esperan verificación. El HTTP 202 indica aceptación de un lote. Los registros inválidos temporalmente se conservan aparte. El canal usa los campos temperatura café, tambor, peso, objetivo, resistencia, motor, ventilador y secuencia según la configuración documentada. 
+
