@@ -1,0 +1,46 @@
+# Comunicaciones, almacenamiento y visualización
+
+## Arquitectura de protocolos
+
+|             Enlace          |           Tecnología         |                                 Función y motivo                             |
+|-----------------------------|------------------------------|------------------------------------------------------------------------------|
+|     ESP32 ↔ DS3231/SH1106   |      I2C 100 kHz, 3.3 V      |                 Dos señales compartidas y direcciones distintas.             |
+|        ESP32 ← MAX6675      | SPI2 SCK/MISO, CS por módulo |         Adquisición de dos termocuplas; no requiere MOSI para MAX6675.       |
+|        ESP32 ↔ microSD      |    SDSPI/SPI3, máximo 1 MHz  | Persistencia separada del bus de termocuplas; DMA2 en variante seleccionada. |
+|         ESP32 ↔ HX711       |             DT/SCK           |                 Lectura digital de celda de carga (canal B).                 |
+|   ESP32 → punto de acceso   |              Wi-Fi           |           Red local del prototipo; no implica Internet disponible.           |
+| ESP32 ↔ Mosquitto ↔ gateway |      MQTT sobre TCP 1883     |           Pub/sub con QoS 1 y desacoplamiento; conexión autenticada.         |
+|  ESP32 ↔ servidor de tiempo |              SNTP            |            Ajuste UTC al disponer de conectividad; RTC de respaldo.          |
+|        Gateway → SQLite     | SQL local, transacciones WAL |                   Validación, persistencia y deduplicación.                  |
+|    Navegador ↔ Raspberry    |  HTTP LAN, JSON, puerto 8081 |             Monitorización incremental sin depender de nube.                 |
+|  Publicador Pi ↔ ThingSpeak |          HTTPS REST          |                 Lotes y verificación remota sin bloquear MQTT.               |
+
+## MQTT y Raspberry Pi
+
+El firmware `iot_mqtt.c` gestiona eventos Wi-Fi/MQTT, reconexión con backoff hasta 30 s, keepalive de 15 s y LWT retenido `offline` con QoS 1. Al conectarse suscribe ACK QoS 1 y anuncia `online` retenido. El mensaje de telemetría usa QoS 1, no retenido. El LWT informa pérdida de sesión detectada por el broker, no una prueba instantánea de que la última muestra sea reciente.
+
+|             Tópico            |       Emisor       | Receptor |
+|-------------------------------|--------------------|----------|
+| `tostadora/nodo01/telemetria` |        esp32       |  gateway |
+|   `tostadora/nodo01/estado`   | esp32/broker (LWT) |  gateway |
+|     `tostadora/nodo01/ack`    |      gateway       |   esp32  |
+
+El QoS 1 entrega al menos una vez dentro de las condiciones del protocolo, por lo que puede duplicar. El PUBACK acredita aceptación por el broker, no escritura SQLite. El gateway valida el JSON, inserta en transacción, compara duplicados por `(device_id,seq)` y confirma el número de secuencia después del commit. El nodo avanza el cursor NVS solamente cuando recibe ambos ACK. Si no recibe confirmación, vuelve a intentar la misma secuencia desde SD. No se promete entrega exactamente una vez en MQTT; se busca persistencia en el gateway.
+Mosquitto separa cuentas `esp32`, `gateway` y `prueba` con ACL. Las contraseñas del broker se almacenan como hash en `/etc/mosquitto/tostadora_passwd` según la configuración recuperada; el cliente guarda sus credenciales en `gateway.env` / `iot_config.h` privados. Puerto 1883 no cifra el tráfico; limitarlo a LAN autorizada y no publicarlo a Internet. HTTPS protege el enlace a ThingSpeak. TLS MQTT sería una mejora futura si se expone fuera de una red controlada.
+El servicio systemd `tostadora-gateway` inicia el suscriptor automáticamente y utiliza política de reinicio ante fallo; `tostadora-backup.timer` programa respaldo. SQLite utiliza WAL, restricciones, transacciones y `UNIQUE(device_id,seq)`. La Pi actúa como gateway de borde, no como controlador térmico del ESP32.
+
+## Dashboard
+El panel local reportado utiliza `dashboard_rubrica2.py`, puerto 8081, API `/api/datos?desde_id=N` y solicitudes fetch cada 5 s. Su propósito es mostrar temperatura, peso, consigna, estado, número de muestras y sincronización. La lectura local de SQLite permite funcionar sin Internet; los estados de conexión web, MQTT y antigüedad de origen son diferentes. Un panel conectado no prueba que el ESP32 esté enviando muestras actuales. La vista de outbox no consulta Internet y los confirmados son estados guardados.
+
+## Publicación ThingSpeak
+El publicador independiente `thingspeak_sync.py` consulta SQLite y usa HTTPS `bulk_update.json`. Según el comportamiento reportado, se usan lotes de 300, separación de al menos 16 s y verificación por lectura. El requisito docente es respetar el mínimo de 15 s entre lotes y máximo 960 por lote para la cuenta gratuita. No se atribuye al script final un manejo de respuestas que aún no se haya inspeccionado. HTTP 202 solo significa aceptación; el estado `verificar` queda hasta confirmar lectura, `confirmado` representa publicación verificada; `sin_fecha` y `conflicto` conservan incidencias. `pendientes` del panel incluye no registrados y en verificación, por eso no se suma dos veces.
+La captura real registra 11 975 muestras = 9 941 confirmadas + 1 891 pendientes + 143 sin fecha, 0 conflictos. Más tarde se reportó un POST de 300 seq 10085..10384 con HTTP 202. Son observaciones de momentos distintos, no pruebas de que todas las muestras llegaron. Si las gráficas no cambian: comprobar proceso, conectividad, estado, fechas de origen y rango mostrado en ThingSpeak. Ver [UTC](TIEMPO_UTC.md).
+
+## Seguridad y operación
+El archivo de API Keys reside en `~/.config/tostadora/thingspeak.json` (ruta reportada, permisos 600); el ID del canal identifica el destino y no es una clave. La Write API Key autoriza publicación; Read API Key autoriza lectura de canal privado. 
+```bash
+systemctl is-active mosquitto tostadora-gateway
+systemctl show tostadora-gateway -p FragmentPath -p EnvironmentFiles
+sudo grep -RnE '^[[:space:]]*(allow_anonymous|password_file|acl_file|listener|persistence)[[:space:]]' /etc/mosquitto --include='*.conf'
+sudo journalctl -u tostadora-gateway -f
+```
