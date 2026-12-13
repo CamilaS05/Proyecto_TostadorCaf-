@@ -1,0 +1,20 @@
+# Proceso de diseño y evolución
+
+## 1. Requisitos iniciales
+
+Medición de temperatura del café y tambor mediante dos termocuplas K/MAX6675, peso mediante celda de carga y HX711, interfaz OLED/encoder/START/STOP y control de resistencia, motor y ventilador. ESP32 con ESP-IDF y FreeRTOS. Objetivo térmico por defecto 205 °C y límite de seguridad de software 240 °C.
+
+## 2. Evolución del diseño
+
+|         Etapa           |                                               Decisión / cambio                                   |                           Justificación y estado                        |
+|-------------------------|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+|     Prototipo base      |     Modularidad funcional, adquisición y control concurrentes; SHT31 previsto pero deshabilitado  |           Concentrar la implementación en sensores disponibles          |
+|         Interfaz        |                                       Migración a OLED SH1106 por I2C                             |                         Ajuste a la pantalla utilizada                  |
+|    Medición y potencia  |                  HX711 canal B; tres salidas GPIO de control y etapa MOSFET de referencia         | Separar control de lógica y potencia; verificar tara y dimensionamiento |
+|  Persistencia y tiempo  |                                 RTC DS3231, UTC, SNTP y microSD JNL/CSV                           |           Mantener referencia temporal y recuperar muestras sin red     |
+|         MQTT            |                 QoS 1, tópicos jerárquicos, LWT y ACK de aplicación tras transacción              |         Distinguir recepción del broker y almacenamiento duradero       |
+|        Gateway          |                                Mosquitto + Python + SQLite WAL + systemd                          |              Persistencia, deduplicación y arranque automático          |
+| Problemas de integración|SPI compartido entre MAX6675 y SD; fallo de montaje observado; buffers llenos en pruebas anteriores|         Separar SPI2 y SPI3; conservar conexiones de termocuplas        |
+|     Variante RTC/SD     |                 SD SCK 18→2, MISO 19→36; CS5/MOSI23 sin cambio; diagnóstico RTC/SNTP              |             Reducir interferencias y facilitar diagnóstico              |
+|     Revisión de DMA     |                     Copia anidada del archivo incluye SPI_DMA_CH2 para SD en SPI3                 |Evitar conflicto de DMA con SPI2; verificar que es la revisión instalada |
+|     Segunda rúbrica     |      Dashboard HTTP con actualización cada 5 s, publicación HTTPS por lotes y outbox persistente  |                 Independencia entre operación local y nube              |
